@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Custom Zoom Slideshow</title>
+    <style>
+        :root {
+            --gold: #FFD700;
+            --white: #ffffff;
+        }
+
+        body, html {
+            margin: 0; padding: 0;
+            width: 100%; height: 100%;
+            overflow: hidden;
+            background-color: #000;
+            font-family: Arial, sans-serif;
+        }
+
+        .slideshow-container {
+            position: relative;
+            width: 100vw; height: 100vh;
+        }
+
+        .slides-wrapper {
+            display: flex;
+            width: 100%; height: 100%;
+            transition: transform 0.5s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        .slide {
+            min-width: 100vw;
+            height: 100vh;
+            overflow-y: auto;
+            overflow-x: hidden; /* Triệt tiêu nhúc nhích ngang */
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        .slide::-webkit-scrollbar { display: none; }
+
+        picture, img {
+            display: block;
+            width: 100%;
+            height: auto;
+            min-height: 100vh;
+            object-fit: cover;
+        }
+
+        /* --- THIẾT LẬP ZOOM RIÊNG BIỆT TRÊN MOBILE --- */
+        @media (max-width: 768px) {
+            /* Ảnh 1.1 và 4.1 zoom 180% */
+            .slide:nth-child(1) img, 
+            .slide:nth-child(4) img {
+                width: 100% !important;
+                transform: scale(1.8);
+                transform-origin: top center;
+                margin-bottom: 80%; /* Khoảng đệm để cuộn hết ảnh zoom */
+            }
+            
+            /* Ảnh 2.1 và 3.1 zoom 140% */
+            .slide:nth-child(2) img,
+            .slide:nth-child(3) img {
+                width: 100% !important;
+                transform: scale(1.4);
+                transform-origin: top center;
+                margin-bottom: 40%;
+            }
+        }
+
+        /* --- NÚT BẤM: BỎ VIỀN VÀNG, NỀN TRẮNG ICON VÀNG --- */
+        .nav-btn {
+            position: fixed;
+            top: 50%; transform: translateY(-50%);
+            width: 46px; height: 46px;
+            border-radius: 50%;
+            z-index: 1000;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer;
+            background-color: var(--white);
+            border: none; /* Bỏ viền vàng */
+            color: var(--gold);
+            font-size: 18px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2); /* Thêm bóng nhẹ để nút nổi trên nền trắng */
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Chạm vào mới hiện vàng */
+        .nav-btn:active {
+            background-color: var(--gold);
+            color: var(--white);
+        }
+
+        .btn-left { left: 12px; }
+        .btn-right { right: 12px; }
+
+        .pagination {
+            position: fixed;
+            bottom: 20px;
+            left: 50%; transform: translateX(-50%);
+            display: flex; gap: 8px;
+            z-index: 1000;
+        }
+        .dot {
+            width: 8px; height: 8px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+        }
+        .dot.active { background: var(--gold); transform: scale(1.3); }
+    </style>
+</head>
+<body>
+
+<div class="slideshow-container" id="touch-zone">
+    <div class="nav-btn btn-left" onclick="moveSlide(-1)">&#10094;</div>
+    <div class="nav-btn btn-right" onclick="moveSlide(1)">&#10095;</div>
+
+    <div class="slides-wrapper" id="slider">
+        <div class="slide"><picture><source media="(max-width: 768px)" srcset="1.1.png"><img src="1.png"></picture></div>
+        <div class="slide"><picture><source media="(max-width: 768px)" srcset="2.1.png"><img src="2.png"></picture></div>
+        <div class="slide"><picture><source media="(max-width: 768px)" srcset="3.1.png"><img src="3.png"></picture></div>
+        <div class="slide"><picture><source media="(max-width: 768px)" srcset="4.1.png"><img src="4.png"></picture></div>
+    </div>
+
+    <div class="pagination">
+        <div class="dot active"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
+    </div>
+</div>
+
+<script>
+    const slider = document.getElementById('slider');
+    const dots = document.querySelectorAll('.dot');
+    let startX = 0, currentIndex = 0, isDragging = false;
+
+    // Chuyển trang khi vuốt ngang đủ mạnh
+    document.getElementById('touch-zone').addEventListener('touchstart', (e) => {
+        startX = e.touches[0].clientX;
+        isDragging = true;
+    }, {passive: true});
+
+    document.getElementById('touch-zone').addEventListener('touchend', (e) => {
+        if (!isDragging) return;
+        const diff = startX - e.changedTouches[0].clientX;
+        if (Math.abs(diff) > 90) {
+            if (diff > 0 && currentIndex < 3) currentIndex++;
+            else if (diff < 0 && currentIndex > 0) currentIndex--;
+            updatePosition();
+        }
+        isDragging = false;
+    });
+
+    function moveSlide(n) {
+        currentIndex += n;
+        if (currentIndex > 3) currentIndex = 0;
+        if (currentIndex < 0) currentIndex = 3;
+        updatePosition();
+    }
+
+    function updatePosition() {
+        slider.style.transform = `translateX(-${currentIndex * 100}vw)`;
+        dots.forEach((dot, i) => dot.classList.toggle('active', i === currentIndex));
+        // Reset cuộn slide về đầu khi chuyển trang
+        document.querySelectorAll('.slide').forEach(s => s.scrollTop = 0);
+    }
+</script>
+
+</body>
+</html>
